@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دفتر الكهربجي</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#f2b705">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef1f3;--card:#fff;--ink:#17252f;--mute:#5b6b76;--line:#d3dbe0;--brand:#f2b705;--owe:#b3401f;--ok:#1f7a4d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a21;--card:#19262f;--ink:#e8eef1;--mute:#9aabb5;--line:#2c3c47;--owe:#ff9675;--ok:#6fd3a0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a21;--card:#19262f;--ink:#e8eef1;--mute:#9aabb5;--line:#2c3c47;--owe:#ff9675;--ok:#6fd3a0;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Cairo,Tahoma,sans-serif}
+main{max-width:520px;margin:auto;padding:16px 16px 100px}
+h1{margin:0;font-size:1.5rem;border-bottom:6px solid var(--brand);padding-bottom:6px}
+h2{font-size:1.05rem;margin:22px 0 8px}
+.c{background:var(--card);border-bottom:1px solid var(--line);padding:12px}
+.row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+small,.m{color:var(--mute)}
+.owe{color:var(--owe);font-weight:800}.ok{color:var(--ok);font-weight:800}
+button,.btn,input,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+input,select{width:100%;margin-bottom:10px}
+button,.btn{cursor:pointer;text-decoration:none;display:inline-block}
+.p{background:var(--brand);color:#17252f;border-color:var(--brand);font-weight:800}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;padding:14px}
+nav button.on{box-shadow:inset 0 4px var(--brand);font-weight:800}
+</style>
+</head>
+<body>
+<main><h1>دفتر الكهربجي</h1><div id="v"></div>
+<h2>النسخة الاحتياطية</h2><p class="m">احفظ نسخة كل أسبوع وأرسلها لنفسك على واتساب.</p>
+<button id="ex">حفظ نسخة</button> <label class="btn">استرجاع نسخة<input id="im" type="file" accept=".json" hidden></label></main>
+<nav><button data-t="today">اليوم</button><button data-t="all">الزبائن</button><button data-t="add">إضافة شغل</button></nav>
+<script>
+const KEY='ledger1',$=s=>document.querySelector(s);
+let jobs=[],tab='today',edit=null,del=null;
+try{jobs=JSON.parse(localStorage.getItem(KEY))||[]}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(jobs))}catch(e){alertBox('تعذّر الحفظ على هذا الجهاز')}}
+function alertBox(t){$('#v').insertAdjacentHTML('afterbegin',`<p class="owe">${t}</p>`)}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lat=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');
+const num=s=>Number(lat(s).replace(/[^\d.]/g,''))||0;
+const day=(n=0)=>{const d=new Date();d.setDate(d.getDate()+n);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const got=j=>j.paid+(j.pays||[]).reduce((s,p)=>s+p.a,0);
+const left=j=>j.total-got(j);
+const money=(n,c)=>n.toLocaleString('en')+' '+c;
+function phone(p){p=lat(p).replace(/[^\d+]/g,'');if(p.startsWith('+'))return p.slice(1);if(p.startsWith('00'))return p.slice(2);return p.startsWith('0')?'963'+p.slice(1):p}
+const wa=(j,t)=>`<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${phone(j.phone)}?text=${encodeURIComponent(t)}">${t.includes('بموعدنا')?'ذكّره بالموعد':'ذكّره بالدفع'}</a>`;
+function card(j){
+const r=left(j);
+return `<div class="c" data-id="${j.id}"><div class="row"><b>${esc(j.name)}</b><span class="${r>0?'owe':'ok'}">${r>0?'الباقي '+money(r,j.cur):'خالص'}</span></div>
+<small>${esc(j.work)}${j.date?' | الموعد: '+j.date.replace('T',' '):''}${r>0&&j.due?' | المطالبة: '+j.due:''}</small><br><small>المتفق ${money(j.total,j.cur)}، المدفوع ${money(got(j),j.cur)}</small>${j.paid?`<br><small>العربون: ${money(j.paid,j.cur)}</small>`:''}${(j.pays||[]).map(p=>`<br><small>دفعة ${p.d}: ${money(p.a,j.cur)}</small>`).join('')}
+${r>0?`<div class="acts"><input class="pay" inputmode="decimal" placeholder="مبلغ الدفعة" style="width:150px;margin:0"><button class="p" data-a="pay">سجّل دفعة</button></div>`:''}${(j.pays||[]).length?'<div class="acts"><button data-a="undo">تراجع عن آخر دفعة</button></div>':''}<div class="acts">${r>0?wa(j,`مرحباً ${j.name}، للتذكير: الباقي عن ${j.work||'الشغل'} هو ${money(r,j.cur)}. شكراً لك.`):''}${j.date&&j.date.slice(0,10)>=day()?wa(j,`مرحباً ${j.name}، أذكّرك بموعدنا ${j.date.replace('T',' الساعة ')}.${r>0?` والباقي عليك ${money(r,j.cur)}.`:''}`):''}<button data-a="edit">تعديل</button><button data-a="del">${del==j.id?'اضغط للتأكيد':'حذف'}</button></div></div>`}
+function list(a,empty){return a.length?a.map(card).join(''):`<div class="c m">${empty}</div>`}
+function form(){
+const j=jobs.find(x=>x.id==edit)||{cur:'ل.س'};
+const f=(n,l,t='text',x='')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(j[n]??'')}" ${x}></label>`;
+return `<h2>${edit?'تعديل الشغل':'شغل جديد'}</h2><form id="f">${f('name','اسم الزبون','text','required')}${f('phone','رقم الهاتف','tel','required')}${f('work','وصف الشغل')}
+<label>العملة<select name="cur">${['ل.س','$'].map(c=>`<option ${c==j.cur?'selected':''}>${c}</option>`).join('')}</select></label>
+${f('total','المبلغ المتفق عليه','text','inputmode="decimal" required')}${f('paid','العربون (الدفعة الأولى)','text','inputmode="decimal"')}${f('date','موعد الزيارة','datetime-local')}${f('due','تاريخ المطالبة بالباقي','date')}
+<button class="p">حفظ الشغل</button></form>`}
+function render(){
+document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));
+let h='';
+if(tab=='add')h=form();
+else if(tab=='today'){
+const m=jobs.filter(j=>j.date&&[day(),day(1)].includes(j.date.slice(0,10))).sort((a,b)=>a.date.localeCompare(b.date));
+const d=jobs.filter(j=>left(j)>0&&j.due&&j.due<=day());
+h=`<h2>مواعيد اليوم والغد</h2>${list(m,'لا مواعيد. أضف شغلاً جديداً من الأسفل.')}<h2>حان وقت المطالبة</h2>${list(d,'لا دفعات مستحقة اليوم.')}`}
+else{
+const sum={};jobs.forEach(j=>{if(left(j)>0)sum[j.cur]=(sum[j.cur]||0)+left(j)});
+h=`<h2>إجمالي الديون: <span class="owe">${Object.entries(sum).map(([c,n])=>money(n,c)).join(' و ')||'لا شيء'}</span></h2>${list([...jobs].sort((a,b)=>left(b)-left(a)),'لا زبائن بعد. ابدأ من "إضافة شغل".')}`}
+$('#v').innerHTML=h}
+document.addEventListener('click',e=>{
+const t=e.target.dataset.t,a=e.target.dataset.a;
+if(t){tab=t;edit=del=null;render()}
+if(a){const id=+e.target.closest('[data-id]').dataset.id;
+const j=jobs.find(x=>x.id==id);
+if(a=='pay'){const v=num(e.target.closest('[data-id]').querySelector('.pay').value);if(v>0&&v<=left(j)){(j.pays=j.pays||[]).push({d:day(),a:v});render();save()}else alertBox('اكتب مبلغاً لا يزيد عن الباقي: '+money(left(j),j.cur));return}
+if(a=='undo'){j.pays.pop();render();save();return}
+if(a=='edit'){edit=id;tab='add';scrollTo(0,0)}
+else if(del==id){jobs=jobs.filter(j=>j.id!=id);del=null;save()}else del=id;
+render()}});
+document.addEventListener('submit',e=>{
+e.preventDefault();
+const o=Object.fromEntries(new FormData(e.target));
+o.total=num(o.total);o.paid=num(o.paid);o.id=edit||Date.now();o.pays=(jobs.find(x=>x.id==edit)||{}).pays||[];
+jobs=edit?jobs.map(j=>j.id==edit?o:j):[...jobs,o];
+edit=null;tab='all';render();save()});
+render();
+$('#ex').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(jobs)],{type:'application/json'}));a.download='daftar-'+day()+'.json';a.click()};
+$('#im').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d)||!d.every(j=>j.id&&j.name!=null&&typeof j.total=='number'))throw 0;if(confirm('ستحل النسخة محل البيانات الحالية. متابعة؟')){jobs=d;tab='all';render();save()}}catch(x){alert('هذا الملف ليس نسخة صالحة من الدفتر')}e.target.value=''};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+</script>
+</body>
+</html>
